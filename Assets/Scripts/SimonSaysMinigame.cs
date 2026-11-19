@@ -165,7 +165,7 @@ public class ElectricalSimonPuzzle : MonoBehaviour
     IEnumerator WinDelayRoutine()
     {
         // Wait for 2 seconds after winning before resetting everything
-        yield return new WaitForSeconds(2.0f);
+        yield return new WaitForSeconds(1.0f);
 
         if (minigameController != null)
         {
