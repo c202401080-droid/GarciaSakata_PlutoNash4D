@@ -10,9 +10,10 @@ public class PlaySoundEnter : StateMachineBehaviour
     {
         SoundManager.PlaySound(sound, volume);
     }
-    public override void OnStateExit(Animator animator, AnimatorStateInfo stateInfo, int layerIndex)
+
+    /* public override void OnStateExit(Animator animator, AnimatorStateInfo stateInfo, int layerIndex)
     {
         // Replace StopSound with whatever stop method your SoundManager uses
         SoundManager.StopSound(sound);
-    }
+    } */
 }

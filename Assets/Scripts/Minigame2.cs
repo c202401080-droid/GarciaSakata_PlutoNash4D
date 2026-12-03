@@ -15,6 +15,10 @@ public class Minigame2Controller : MonoBehaviour
     public ValveSetup valve1;
     public ValveSetup valve2;
 
+    [Header("Lights")]
+    [SerializeField] private GameObject toDisable;
+    [SerializeField] private GameObject toEnable;
+
     [Header("Camera & Settings")]
     public Camera puzzleCamera;
     public float requiredHoldTime = 5f;
@@ -32,11 +36,11 @@ public class Minigame2Controller : MonoBehaviour
         holdTimer = 0f;
         isWon = false;
 
-        
+        ApplyStartLightStates();
+
         SetSmokeActive(valve1.smokeParticle, false);
         SetSmokeActive(valve2.smokeParticle, false);
 
-        
         activeValve = Random.Range(0, 2) == 0 ? valve1 : valve2;
         SetSmokeActive(activeValve.smokeParticle, true);
     }
@@ -105,9 +109,37 @@ public class Minigame2Controller : MonoBehaviour
         }
     }
 
+    private void ApplyStartLightStates()
+    {
+        if (toDisable != null)
+        {
+            toDisable.SetActive(false);
+        }
+
+        if (toEnable != null)
+        {
+            toEnable.SetActive(true);
+        }
+    }
+
+    private void ApplyEndLightStates()
+    {
+        if (toDisable != null)
+        {
+            toDisable.SetActive(true);
+        }
+
+        if (toEnable != null)
+        {
+            toEnable.SetActive(false);
+        }
+    }
+
     private void EndMinigame()
     {
         isWon = true;
+
+        ApplyEndLightStates();
 
         if (activeValve.valveAnimator != null && !string.IsNullOrEmpty(rotatingBoolParam))
         {
@@ -121,12 +153,13 @@ public class Minigame2Controller : MonoBehaviour
             submarineObject = GameObject.Find("Level Manager");
         }
 
-        if (submarineObject != null)
-        {
-            StartCoroutine(HealOverTime());
-        }
+        Debug.Log("Minigame 2 won!");
+        StartCoroutine(HealAndDisableRoutine());
+    }
 
-        IEnumerator HealOverTime()
+    private IEnumerator HealAndDisableRoutine()
+    {
+        if (submarineObject != null)
         {
             Submarine submarineHP = submarineObject.GetComponent<Submarine>();
             if (submarineHP != null)
@@ -143,6 +176,6 @@ public class Minigame2Controller : MonoBehaviour
             }
         }
 
-        Debug.Log("Minigame 2 won!");
+        gameObject.SetActive(false);
     }
 }

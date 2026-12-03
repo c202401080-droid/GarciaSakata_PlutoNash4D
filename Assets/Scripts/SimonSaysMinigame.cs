@@ -90,6 +90,7 @@ public class ElectricalSimonPuzzle : MonoBehaviour
         // Flash the pattern on Button Set 1 (Display)
         foreach (int index in currentPattern)
         {
+            SoundManager.PlaySound(SoundType.GREENZAP);
             MeshRenderer targetCube = displayCubes[index];
             targetCube.material = litMaterial;
             yield return new WaitForSeconds(flashDuration);

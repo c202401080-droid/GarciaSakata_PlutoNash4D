@@ -7,7 +7,12 @@ using UnityEngine;
 public enum SoundType
 {
     BUTTON,
-    VALVE
+    VALVE,
+    ZAP,
+    GREENZAP,
+    SHOCK,
+    ROAR
+
 }
 
 [RequireComponent(typeof(AudioSource))]

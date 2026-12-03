@@ -6,11 +6,26 @@ using EZCameraShake;
 
 public class CreatureAI : MonoBehaviour
 {
+    public enum AIState
+    {
+        Patrol,
+        Shocked,
+        Flee
+    }
+
     [Header("AI Settings")]
     [SerializeField] private float checkInterval = 8f;
     [SerializeField] private Submarine submarineHP;
     [SerializeField] private Camera targetCamera;
     public MinigameManager minigameManager;
+
+    [Header("Shock Settings")]
+    [SerializeField] private ComeBackHereShocker shockButton;
+    [SerializeField] private float shockDuration = 4f;
+    [SerializeField] private float shockCooldown = 6f;
+
+    [Header("Flee Settings")]
+    [SerializeField] private float fleeSpeedMultiplier = 1.25f;
 
     [Header("Waypoint Movement")]
     [SerializeField] private CreatureWaypoint[] waypoints;
@@ -19,6 +34,10 @@ public class CreatureAI : MonoBehaviour
     [SerializeField] private float reachThreshold = 0.25f;
     [SerializeField] private int nearestPoolSize = 3;
 
+    [Header("Debug / Read-Only")]
+    [SerializeField] private AIState currentState = AIState.Patrol;
+    [SerializeField] private float shockTimer = 0f;
+
     private CreatureWaypoint currentTarget;
     private bool hasReachedTarget = true;
 
@@ -26,6 +45,8 @@ public class CreatureAI : MonoBehaviour
     private bool isPaused = false;
     private GameObject playerCamObject;
     private bool previousPauseState = false;
+
+    public AIState CurrentState => currentState;
 
     void Start()
     {
@@ -36,7 +57,6 @@ public class CreatureAI : MonoBehaviour
 
     void Update()
     {
-        
         if (playerCamObject == null)
         {
             FindPlayerCam();
@@ -47,7 +67,6 @@ public class CreatureAI : MonoBehaviour
             isPaused = !camIsActive;
         }
 
-        
         if (isPaused != previousPauseState)
         {
             if (isPaused)
@@ -62,13 +81,40 @@ public class CreatureAI : MonoBehaviour
             previousPauseState = isPaused;
         }
 
-        
         if (isPaused) return;
 
-        
-        MoveTowardTarget();
+        // 1. Shocked state: stay in place until shockTimer expires, then enter Flee
+        if (currentState == AIState.Shocked)
+        {
+            shockTimer -= Time.deltaTime;
 
-        // Every 8 seconds, pick a new random nearby waypoint
+            if (shockTimer <= 0f)
+            {
+                EnterFleeState();
+            }
+
+            return;
+        }
+
+        // 2. Flee state: move to nearest movement waypoint, then return to Patrol on arrival
+        if (currentState == AIState.Flee)
+        {
+            MoveTowardTarget(moveSpeed * fleeSpeedMultiplier);
+
+            if (hasReachedTarget)
+            {
+                currentState = AIState.Patrol;
+                timer = checkInterval;
+                PickRandomNearbyWaypoint();
+                Debug.Log("Creature AI: Reached flee waypoint, returning to Patrol.");
+            }
+
+            return;
+        }
+
+        // 3. Patrol state: normal waypoint movement and periodic re-roll
+        MoveTowardTarget(moveSpeed);
+
         timer -= Time.deltaTime;
         if (timer <= 0f)
         {
@@ -77,19 +123,72 @@ public class CreatureAI : MonoBehaviour
         }
     }
 
+    public bool EnterShockState()
+    {
+        if (isPaused)
+        {
+            Debug.Log("Creature AI: Cannot shock while paused.");
+            return false;
+        }
+
+        if (currentState == AIState.Shocked)
+        {
+            Debug.Log("Creature AI: Already shocked!");
+            return false;
+        }
+
+        currentState = AIState.Shocked;
+        shockTimer = shockDuration;
+        hasReachedTarget = true;
+        currentTarget = null;
+
+        if (shockButton != null)
+        {
+            shockButton.StartCooldown(shockCooldown);
+        }
+
+        Debug.Log($"Creature AI: Shocked in place for {shockDuration}s! Button cooldown: {shockCooldown}s.");
+        return true;
+    }
+
+    private void EnterFleeState()
+    {
+        CreatureWaypoint nearestMovement = waypoints?
+            .Where(wp => wp != null && wp.type != CreatureWaypoint.WaypointType.Attack)
+            .OrderBy(wp => Vector3.Distance(transform.position, wp.transform.position))
+            .FirstOrDefault();
+
+        if (nearestMovement == null)
+        {
+            currentState = AIState.Patrol;
+            timer = checkInterval;
+            PickRandomNearbyWaypoint();
+            Debug.Log("Creature AI: No movement waypoint found for Flee, returning to Patrol.");
+            return;
+        }
+
+        currentState = AIState.Flee;
+        currentTarget = nearestMovement;
+        hasReachedTarget = false;
+        Debug.Log($"Creature AI: Entering Flee state -> moving to nearest movement waypoint {currentTarget.name}");
+    }
+
     private void PickRandomNearbyWaypoint()
     {
         if (waypoints == null || waypoints.Length == 0) return;
 
-        // Sort waypoints from closest to farthest, excluding the current waypoint (if there are others)
         List<CreatureWaypoint> candidates = waypoints
             .Where(wp => wp != null && (waypoints.Length == 1 || wp != currentTarget))
             .OrderBy(wp => Vector3.Distance(transform.position, wp.transform.position))
             .ToList();
 
-        if (candidates.Count == 0) return;
+        if (candidates.Count == 0)
+        {
+            currentTarget = null;
+            hasReachedTarget = true;
+            return;
+        }
 
-        // Take the closest N waypoints and pick one randomly
         int poolCount = Mathf.Min(nearestPoolSize, candidates.Count);
         int randomIndex = Random.Range(0, poolCount);
 
@@ -99,20 +198,18 @@ public class CreatureAI : MonoBehaviour
         Debug.Log($"Creature AI: Moving to {currentTarget.name} ({currentTarget.type})");
     }
 
-    private void MoveTowardTarget()
+    private void MoveTowardTarget(float speed)
     {
         if (currentTarget == null || hasReachedTarget) return;
 
         Vector3 targetPos = currentTarget.transform.position;
 
-        // Move toward waypoint
         transform.position = Vector3.MoveTowards(
             transform.position,
             targetPos,
-            moveSpeed * Time.deltaTime
+            speed * Time.deltaTime
         );
 
-        // Rotate smoothly toward waypoint
         Vector3 direction = (targetPos - transform.position).normalized;
         if (direction != Vector3.zero)
         {
@@ -124,7 +221,6 @@ public class CreatureAI : MonoBehaviour
             );
         }
 
-        // Check if the creature touched/reached the waypoint
         if (Vector3.Distance(transform.position, targetPos) <= reachThreshold)
         {
             hasReachedTarget = true;
@@ -134,8 +230,16 @@ public class CreatureAI : MonoBehaviour
 
     private void OnReachWaypoint(CreatureWaypoint waypoint)
     {
+        if (waypoint == null) return;
+
         if (waypoint.type == CreatureWaypoint.WaypointType.Attack)
         {
+            if (currentState == AIState.Shocked || currentState == AIState.Flee)
+            {
+                Debug.Log($"Creature AI: Blocked attack during {currentState}.");
+                return;
+            }
+
             TriggerAttack();
         }
         else
@@ -155,7 +259,6 @@ public class CreatureAI : MonoBehaviour
 
     private void TriggerAttack()
     {
-        
         if (submarineHP != null)
         {
             submarineHP.SetHealth(-20f);
@@ -172,10 +275,7 @@ public class CreatureAI : MonoBehaviour
             {
                 EZCameraShake.CameraShaker.Instance.ShakeOnce(4f, 10f, 0.1f, 1.5f);
             }
-        }
 
-        if (targetCamera != null)
-        {
             CameraShaker camScript = targetCamera.GetComponent<CameraShaker>();
             if (camScript != null)
             {
