@@ -1,15 +1,13 @@
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
 public class HPUI : MonoBehaviour
 {
-
-    public float Health, MaxHealth, Width, Height;
+    public float Health;
+    public float MaxHealth;
 
     [SerializeField]
-    private RectTransform healthBar;
+    private Image healthBar;
 
     public void SetMaxHealth(float maxHealth)
     {
@@ -19,9 +17,11 @@ public class HPUI : MonoBehaviour
     public void SetHealth(float health)
     {
         Health = health;
-        float newWidth = (Health / MaxHealth) * Width;
 
-        healthBar.sizeDelta = new Vector2(newWidth, Height);
+        if (healthBar == null) return;
+
+        healthBar.fillAmount = MaxHealth > 0f
+            ? Mathf.Clamp01(Health / MaxHealth)
+            : 0f;
     }
-
 }
