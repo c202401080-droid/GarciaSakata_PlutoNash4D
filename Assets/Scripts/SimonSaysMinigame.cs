@@ -21,12 +21,13 @@ public class ElectricalSimonPuzzle : MonoBehaviour
     public Material successLightMat;     // Green material for solved progress lights
 
     [Header("Settings")]
-    public int totalRounds = 3;          // Getting all 3 lights green wins
+    public int totalRounds = 3;            // Getting all 3 lights green wins
     public int sequenceLengthPerRound = 3; // How many cubes flash per round
     public float flashDuration = 0.6f;
     public float pauseBetweenFlashes = 0.4f;
 
     private List<int> currentPattern = new List<int>();
+    private List<int> pressedButtons = new List<int>();
     private int playerInputIndex = 0;
     private int currentRound = 0;
     private bool isPlayingSequence = false;
@@ -54,6 +55,7 @@ public class ElectricalSimonPuzzle : MonoBehaviour
     {
         currentRound = 0;
         puzzleFinished = false;
+        RefreshPressedButtons();
 
         // Reset all progress lights to default/off
         foreach (var light in progressLights)
@@ -66,7 +68,7 @@ public class ElectricalSimonPuzzle : MonoBehaviour
 
     void StartNewRound()
     {
-        playerInputIndex = 0;
+        RefreshPressedButtons();
         GeneratePattern();
         StartCoroutine(PlayPatternRoutine());
     }
@@ -128,6 +130,8 @@ public class ElectricalSimonPuzzle : MonoBehaviour
             pressableAnimators[clickedID].SetTrigger("Press");
         }
 
+        pressedButtons.Add(clickedID);
+
         // Verify if player clicked the correct cube in order
         if (currentPattern[playerInputIndex] == clickedID)
         {
@@ -137,6 +141,7 @@ public class ElectricalSimonPuzzle : MonoBehaviour
             if (playerInputIndex >= currentPattern.Count)
             {
                 canInteract = false;
+                pressedButtons.Clear();
                 progressLights[currentRound].material = successLightMat;
                 currentRound++;
 
@@ -158,9 +163,16 @@ public class ElectricalSimonPuzzle : MonoBehaviour
         }
         else
         {
-            // Wrong input: Turn all display cubes red for 2 seconds and restart round
+            // Wrong input: Refresh pressed buttons, turn all display cubes red for 2 seconds, and restart round
+            RefreshPressedButtons();
             StartCoroutine(HandleFailureRoutine());
         }
+    }
+
+    void RefreshPressedButtons()
+    {
+        playerInputIndex = 0;
+        pressedButtons.Clear();
     }
 
     IEnumerator WinDelayRoutine()
